@@ -1,0 +1,114 @@
+name: Build Discipline Release APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Render SVG app icons to PNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 assets/icon/app_icon.svg -o assets/icon/app_icon.png
+          rsvg-convert -w 1024 -h 1024 assets/icon/app_icon_foreground.svg -o assets/icon/app_icon_foreground.png
+
+      - name: Scaffold Android Gradle files if missing
+        run: |
+          if [ ! -f android/settings.gradle ] && [ ! -f android/settings.gradle.kts ]; then
+            cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+            flutter create --platforms=android --org com.discipline --project-name discipline .
+            cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          fi
+
+      - name: Configure Android SDK levels and Core Library Desugaring
+        run: |
+          python3 - <<'EOF'
+          import os, re
+
+          gradle_path = None
+          is_kts = False
+          if os.path.exists("android/app/build.gradle.kts"):
+              gradle_path = "android/app/build.gradle.kts"
+              is_kts = True
+          elif os.path.exists("android/app/build.gradle"):
+              gradle_path = "android/app/build.gradle"
+          else:
+              raise FileNotFoundError("Could not find android/app/build.gradle(.kts)")
+
+          with open(gradle_path, "r") as f:
+              content = f.read()
+
+          content = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 35', content)
+          content = re.sub(r'minSdk\s*=?\s*flutter\.minSdkVersion', 'minSdk = 23', content)
+          content = re.sub(r'targetSdk\s*=?\s*flutter\.targetSdkVersion', 'targetSdk = 35', content)
+
+          desugar_flag = "isCoreLibraryDesugaringEnabled = true" if is_kts else "coreLibraryDesugaringEnabled = true"
+          if "CoreLibraryDesugaringEnabled" not in content and "coreLibraryDesugaringEnabled" not in content:
+              content = re.sub(
+                  r'(compileOptions\s*\{)',
+                  r'\1\n        ' + desugar_flag,
+                  content,
+                  count=1
+              )
+
+          if "multiDexEnabled" not in content:
+              content = re.sub(
+                  r'(defaultConfig\s*\{)',
+                  r'\1\n        multiDexEnabled = true',
+                  content,
+                  count=1
+              )
+
+          desugar_dep = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")'
+          if "desugar_jdk_libs" not in content:
+              if re.search(r'dependencies\s*\{', content):
+                  content = re.sub(r'(dependencies\s*\{)', r'\1\n' + desugar_dep, content, count=1)
+              else:
+                  content += f"\ndependencies {{\n{desugar_dep}\n}}\n"
+
+          with open(gradle_path, "w") as f:
+              f.write(content)
+
+          print(f"Successfully configured {gradle_path}")
+          EOF
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate Android Launcher Icons
+        run: dart run flutter_launcher_icons
+
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Discipline-Release-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
