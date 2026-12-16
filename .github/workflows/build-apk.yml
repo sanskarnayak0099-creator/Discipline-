@@ -58,6 +58,7 @@ jobs:
             cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
             flutter create --platforms=android --org com.discipline --project-name discipline .
             cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+            rm -rf test
           fi
 
       - name: Configure Android SDK levels and Core Library Desugaring
