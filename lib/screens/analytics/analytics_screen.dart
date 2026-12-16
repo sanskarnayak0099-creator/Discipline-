@@ -267,3 +267,254 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   children: [
                     Row(
                       children: [
+                        const Text(
+                          'IMPROVEMENT TREND',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                        const Spacer(),
+                        _PeriodToggle(
+                          isMonthly: _compareMonthly,
+                          onChanged: (val) {
+                            HapticFeedback.selectionClick();
+                            setState(() => _compareMonthly = val);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: (isImproving ? AppColors.accent : AppColors.missed)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: (isImproving ? AppColors.accent : AppColors.missed)
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isImproving
+                                    ? Icons.trending_up_rounded
+                                    : Icons.trending_down_rounded,
+                                color: isImproving ? AppColors.accent : AppColors.missed,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isImproving
+                                    ? 'HIGH  +${delta.abs().toStringAsFixed(1)}%'
+                                    : 'LOW  -${delta.abs().toStringAsFixed(1)}%',
+                                style: TextStyle(
+                                  color: isImproving ? AppColors.accent : AppColors.missed,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'Current: ${currentAvg.toStringAsFixed(0)}%',
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Previous: ${prevAvg.toStringAsFixed(0)}%',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Yearly Consistency Heatmap
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'YEARLY CONSISTENCY HEATMAP',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${today.year}',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _YearlyHeatmap(
+                      today: today,
+                      intensityForDate: (date) => _dayIntensity(date, habits, logs),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'Less',
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 10),
+                        ),
+                        const SizedBox(width: 6),
+                        ...const [0.0, 0.25, 0.5, 0.75, 1.0].map((level) {
+                          return Container(
+                            width: 11,
+                            height: 11,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: _heatmapColor(level),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          );
+                        }),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'More',
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static String _scoreVerdict(int score) {
+    if (score >= 85) return 'ELITE EXECUTION';
+    if (score >= 65) return 'SOLID MOMENTUM';
+    if (score >= 40) return 'BUILDING HABIT';
+    return 'NEEDS LOCK-IN';
+  }
+
+  static Color _heatmapColor(double intensity) {
+    if (intensity <= 0.0) return AppColors.background;
+    if (intensity < 0.35) return AppColors.accent.withValues(alpha: 0.25);
+    if (intensity < 0.65) return AppColors.accent.withValues(alpha: 0.50);
+    if (intensity < 0.90) return AppColors.accent.withValues(alpha: 0.75);
+    return AppColors.accent;
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color valueColor;
+  final IconData icon;
+
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+              ),
+              Icon(icon, size: 16, color: AppColors.textMuted),
+            ],
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PeriodToggle extends StatelessWidget {
+  final bool isMonthly;
+  final ValueChanged<bool> onChanged;
+
+  const _PeriodToggle({
+    required this.isMonthly,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        b
